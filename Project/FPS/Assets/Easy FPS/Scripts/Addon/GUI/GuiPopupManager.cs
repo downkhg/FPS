@@ -21,10 +21,21 @@ public class GuiPopupManager : MonoBehaviour
         public bool m_bIsPooledInstance;
     }
 
-    [Header("Popup Root & Prefabs")]
-    [Tooltip("팝업 레이어들이 생성될 최상단 루트 Transform (비어있으면 Canvas 하위에 GuiPopupRoot 자동 생성)")]
+    [Serializable]
+    public struct PopupLayerBinding
+    {
+        public EPopupLayer m_eLayer;
+        public Transform m_trLayerRoot;
+    }
+
+    [Header("Popup Root & Layer Bindings (인스펙터 등록)")]
+    [Tooltip("씬의 Canvas 하위에 미리 배치된 최상단 팝업 루트 Transform")]
     [SerializeField]
     private Transform m_trPopupRoot;
+
+    [Tooltip("인스펙터에서 각 EPopupLayer에 대응하는 하위 레이어 Transform을 직접 연결")]
+    [SerializeField]
+    private List<PopupLayerBinding> m_listLayerBindings = new List<PopupLayerBinding>();
 
     [Header("Popup Policy Settings")]
     [Tooltip("SingleReuse: 프리팹당 1개 재사용 / PooledMulti: 무한 중첩 스택을 위한 오브젝트 풀링")]
@@ -127,63 +138,52 @@ public class GuiPopupManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 팝업이 GUI 씬 화면 위에 항상 덮어씌워지도록 Canvas 최상단 루트 컨테이너를 확보합니다.
+    /// 인스펙터에 등록된 팝업 루트를 검증하고 Canvas 최상단으로 정렬합니다. (런타임 동적 생성 없음)
     /// </summary>
     private void EnsurePopupRoot(Canvas _canvasMain)
     {
-        if (m_trPopupRoot == null)
+        if (m_trPopupRoot == null && _canvasMain != null)
         {
-            Transform trParent = _canvasMain != null ? _canvasMain.transform : transform;
-            Transform trExisting = trParent.Find("GuiPopupRoot");
-            if (trExisting != null)
-            {
-                m_trPopupRoot = trExisting;
-            }
-            else
-            {
-                GameObject objRoot = new GameObject("GuiPopupRoot");
-                objRoot.transform.SetParent(trParent, false);
-                RectTransform rtRoot = objRoot.AddComponent<RectTransform>();
-                rtRoot.anchorMin = Vector2.zero;
-                rtRoot.anchorMax = Vector2.one;
-                rtRoot.offsetMin = Vector2.zero;
-                rtRoot.offsetMax = Vector2.zero;
-                m_trPopupRoot = rtRoot;
-            }
+            m_trPopupRoot = _canvasMain.transform.Find("GuiPopupRoot");
         }
 
         BringPopupRootToFront();
     }
 
     /// <summary>
-    /// EPopupLayer 순서대로(Active -> Menu -> Modal -> System) 레이어별 컨테이너를 생성 및 정렬합니다.
+    /// 인스펙터에 등록된 레이어 바인딩(m_listLayerBindings)을 프라이빗 딕셔너리에 매핑 및 정렬합니다.
     /// </summary>
     private void EnsureLayerRoots()
     {
         m_dictLayerRoots.Clear();
+
+        if (m_listLayerBindings != null)
+        {
+            for (int i = 0; i < m_listLayerBindings.Count; i++)
+            {
+                PopupLayerBinding sBinding = m_listLayerBindings[i];
+                if (sBinding.m_trLayerRoot != null)
+                {
+                    sBinding.m_trLayerRoot.SetSiblingIndex((int)sBinding.m_eLayer);
+                    m_dictLayerRoots[sBinding.m_eLayer] = sBinding.m_trLayerRoot;
+                }
+            }
+        }
+
         if (m_trPopupRoot == null) return;
 
         Array arrLayers = Enum.GetValues(typeof(EPopupLayer));
         for (int i = 0; i < arrLayers.Length; i++)
         {
             EPopupLayer eLayer = (EPopupLayer)arrLayers.GetValue(i);
-            string strLayerName = eLayer.ToString() + "Layer";
+            if (m_dictLayerRoots.ContainsKey(eLayer)) continue;
 
-            Transform trLayer = m_trPopupRoot.Find(strLayerName);
-            if (trLayer == null)
+            Transform trLayer = m_trPopupRoot.Find(eLayer.ToString() + "Layer");
+            if (trLayer != null)
             {
-                GameObject objLayer = new GameObject(strLayerName);
-                objLayer.transform.SetParent(m_trPopupRoot, false);
-                RectTransform rtLayer = objLayer.AddComponent<RectTransform>();
-                rtLayer.anchorMin = Vector2.zero;
-                rtLayer.anchorMax = Vector2.one;
-                rtLayer.offsetMin = Vector2.zero;
-                rtLayer.offsetMax = Vector2.zero;
-                trLayer = rtLayer;
+                trLayer.SetSiblingIndex(i);
+                m_dictLayerRoots[eLayer] = trLayer;
             }
-
-            trLayer.SetSiblingIndex(i);
-            m_dictLayerRoots[eLayer] = trLayer;
         }
     }
 
@@ -197,30 +197,16 @@ public class GuiPopupManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 비활성화 팝업 뒤를 반투명으로 덮는 공용 Dim 이미지를 확보합니다. (기본 비활성화)
+    /// 인스펙터에 등록된 공용 반투명 Dim 이미지를 초기화합니다. (기본 비활성화)
     /// </summary>
     private void EnsureDimOverlay()
     {
-        if (m_trPopupRoot == null) return;
-
-        if (m_imgDimOverlay == null)
+        if (m_imgDimOverlay == null && m_trPopupRoot != null)
         {
             Transform trExisting = m_trPopupRoot.Find("PopupDimOverlay");
             if (trExisting != null)
             {
                 m_imgDimOverlay = trExisting.GetComponent<Image>();
-            }
-            else
-            {
-                GameObject objDim = new GameObject("PopupDimOverlay");
-                objDim.transform.SetParent(m_trPopupRoot, false);
-                RectTransform rtDim = objDim.AddComponent<RectTransform>();
-                rtDim.anchorMin = Vector2.zero;
-                rtDim.anchorMax = Vector2.one;
-                rtDim.offsetMin = Vector2.zero;
-                rtDim.offsetMax = Vector2.zero;
-
-                m_imgDimOverlay = objDim.AddComponent<Image>();
             }
         }
 

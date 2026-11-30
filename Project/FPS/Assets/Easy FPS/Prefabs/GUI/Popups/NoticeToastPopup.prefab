@@ -52,6 +52,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_ePopupLayer: 0
   m_bBlocksGameplay: 0
+  m_cgPopup: {fileID: 8203000000000000004}
   m_txtMessage: {fileID: 8203000000000000024}
   m_fDefaultDuration: 2.5
 --- !u!225 &8203000000000000004

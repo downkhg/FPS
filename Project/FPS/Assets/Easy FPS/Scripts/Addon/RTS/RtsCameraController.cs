@@ -73,17 +73,6 @@ public class RtsCameraController : MonoBehaviour
         {
             m_camRts = trExisting.GetComponent<Camera>();
         }
-
-        if (m_camRts == null)
-        {
-            GameObject objCam = new GameObject("RTS_TacticalCamera");
-            objCam.transform.SetParent(transform, false);
-            m_camRts = objCam.AddComponent<Camera>();
-            m_camRts.fieldOfView = 50f;
-            m_camRts.nearClipPlane = 0.3f;
-            m_camRts.farClipPlane = 500f;
-            m_camRts.depth = 1f;
-        }
     }
 
     public void SetCameraActive(bool _bActive)

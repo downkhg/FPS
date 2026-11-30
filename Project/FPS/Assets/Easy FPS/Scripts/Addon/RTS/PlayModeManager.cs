@@ -61,37 +61,37 @@ public class PlayModeManager : MonoBehaviour
         SetPlayMode(FpsPlayMode.MODE_NAME);
     }
 
+    /// <summary>
+    /// 인스펙터에 미리 등록된 RTS 하위 컴포넌트들을 초기화합니다. (런타임 AddComponent 없음)
+    /// </summary>
     private void EnsureSubSystems()
     {
         if (m_cRtsCamera == null)
         {
             m_cRtsCamera = GetComponent<RtsCameraController>();
-            if (m_cRtsCamera == null)
-            {
-                m_cRtsCamera = gameObject.AddComponent<RtsCameraController>();
-            }
         }
-        m_cRtsCamera.Initialize();
+        if (m_cRtsCamera != null)
+        {
+            m_cRtsCamera.Initialize();
+        }
 
         if (m_cSelectionManager == null)
         {
             m_cSelectionManager = GetComponent<UnitSelectionManager>();
-            if (m_cSelectionManager == null)
-            {
-                m_cSelectionManager = gameObject.AddComponent<UnitSelectionManager>();
-            }
         }
-        m_cSelectionManager.Initialize(m_cRtsCamera);
+        if (m_cSelectionManager != null)
+        {
+            m_cSelectionManager.Initialize(m_cRtsCamera);
+        }
 
         if (m_cCommandController == null)
         {
             m_cCommandController = GetComponent<UnitCommandController>();
-            if (m_cCommandController == null)
-            {
-                m_cCommandController = gameObject.AddComponent<UnitCommandController>();
-            }
         }
-        m_cCommandController.Initialize(m_cRtsCamera, m_cSelectionManager);
+        if (m_cCommandController != null)
+        {
+            m_cCommandController.Initialize(m_cRtsCamera, m_cSelectionManager);
+        }
     }
 
     private void RegisterDefaultModes()

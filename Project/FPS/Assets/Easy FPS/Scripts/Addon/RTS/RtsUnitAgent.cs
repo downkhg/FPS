@@ -7,6 +7,7 @@ public enum ERtsCommandType
 {
     None,
     Move,
+    AttackMove,
     AttackTarget,
     Hold,
     Follow
@@ -37,7 +38,19 @@ public class RtsUnitAgent : MonoBehaviour
     [SerializeField]
     private float m_fFireInterval = 0.35f;
 
-    [Header("Selection Ring Settings")]
+    [Header("Selection Ring & Marker (인스펙터 등록 참조)")]
+    [SerializeField]
+    private LineRenderer m_lrSelectionRing;
+
+    [SerializeField]
+    private MeshRenderer m_mrRoleMarker;
+
+    [SerializeField]
+    private Material m_matCommanderRing;
+
+    [SerializeField]
+    private Material m_matAllyRing;
+
     [SerializeField]
     private float m_fRingRadius = 0.85f;
 
@@ -45,8 +58,6 @@ public class RtsUnitAgent : MonoBehaviour
     private float m_fRingHeightOffset = 0.08f;
 
     private Player m_cPlayer;
-    private LineRenderer m_lrSelectionRing;
-    private Material m_matSelectionRing;
 
     private bool m_bIsSelected = false;
     private ERtsCommandType m_eCurrentCommand = ERtsCommandType.None;
@@ -59,7 +70,11 @@ public class RtsUnitAgent : MonoBehaviour
     public bool IsAlly
     {
         get => m_bIsAlly;
-        set => m_bIsAlly = value;
+        set
+        {
+            m_bIsAlly = value;
+            ApplyRingConfiguration();
+        }
     }
 
     public bool IsSelected => m_bIsSelected;
@@ -69,7 +84,8 @@ public class RtsUnitAgent : MonoBehaviour
     private void Awake()
     {
         m_cPlayer = GetComponent<Player>();
-        EnsureSelectionRing();
+        CacheVisualReferences();
+        ApplyRingConfiguration();
         SetSelected(false);
 
         AIController cAi = GetComponent<AIController>();
@@ -79,62 +95,79 @@ public class RtsUnitAgent : MonoBehaviour
         }
     }
 
-    private void OnDestroy()
+    private void CacheVisualReferences()
     {
-        if (m_matSelectionRing != null)
+        if (m_lrSelectionRing == null)
         {
-            Destroy(m_matSelectionRing);
-            m_matSelectionRing = null;
+            Transform trRing = transform.Find("RTS_SelectionRing");
+            if (trRing != null)
+            {
+                m_lrSelectionRing = trRing.GetComponent<LineRenderer>();
+            }
+        }
+
+        if (m_mrRoleMarker == null)
+        {
+            Transform trMarker = transform.Find("RoleMarker");
+            if (trMarker != null)
+            {
+                m_mrRoleMarker = trMarker.GetComponent<MeshRenderer>();
+            }
         }
     }
 
-    private void EnsureSelectionRing()
+    /// <summary>
+    /// 프리팹에 미리 등록된 LineRenderer와 공유 머티리얼 에셋을 적용합니다. (런타임 할당 없음)
+    /// </summary>
+    private void ApplyRingConfiguration()
     {
-        if (m_lrSelectionRing != null) return;
+        if (m_lrSelectionRing == null) return;
 
-        Transform trExisting = transform.Find("RTS_SelectionRing");
-        if (trExisting != null)
+        bool bIsCommander = (m_cPlayer != null && m_cPlayer.IsPlayer);
+        Material matShared = bIsCommander ? m_matCommanderRing : m_matAllyRing;
+        if (matShared != null)
         {
-            m_lrSelectionRing = trExisting.GetComponent<LineRenderer>();
+            m_lrSelectionRing.sharedMaterial = matShared;
         }
 
-        if (m_lrSelectionRing == null)
+        Color sRingColor = bIsCommander
+            ? new Color(0.25f, 0.85f, 1f, 0.95f)
+            : new Color(0.25f, 1f, 0.45f, 0.95f);
+
+        m_lrSelectionRing.startColor = sRingColor;
+        m_lrSelectionRing.endColor = sRingColor;
+
+        const int nSegments = 32;
+        if (m_lrSelectionRing.positionCount != nSegments)
         {
-            GameObject objRing = new GameObject("RTS_SelectionRing");
-            objRing.transform.SetParent(transform, false);
-            objRing.transform.localPosition = Vector3.zero;
-
-            m_lrSelectionRing = objRing.AddComponent<LineRenderer>();
-            m_lrSelectionRing.useWorldSpace = false;
-            m_lrSelectionRing.loop = true;
-            m_lrSelectionRing.startWidth = 0.08f;
-            m_lrSelectionRing.endWidth = 0.08f;
-            m_lrSelectionRing.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            m_lrSelectionRing.receiveShadows = false;
-
-            Shader shaderSprite = Shader.Find("Sprites/Default");
-            if (shaderSprite != null)
-            {
-                m_matSelectionRing = new Material(shaderSprite);
-                m_lrSelectionRing.material = m_matSelectionRing;
-            }
-
-            Color sRingColor = (m_cPlayer != null && m_cPlayer.IsPlayer)
-                ? new Color(0.25f, 0.85f, 1f, 0.95f)
-                : new Color(0.25f, 1f, 0.45f, 0.95f);
-
-            m_lrSelectionRing.startColor = sRingColor;
-            m_lrSelectionRing.endColor = sRingColor;
-
-            const int nSegments = 32;
             m_lrSelectionRing.positionCount = nSegments;
-            for (int i = 0; i < nSegments; i++)
-            {
-                float fAngle = (float)i / nSegments * Mathf.PI * 2f;
-                float fX = Mathf.Cos(fAngle) * m_fRingRadius;
-                float fZ = Mathf.Sin(fAngle) * m_fRingRadius;
-                m_lrSelectionRing.SetPosition(i, new Vector3(fX, m_fRingHeightOffset, fZ));
-            }
+        }
+
+        for (int i = 0; i < nSegments; i++)
+        {
+            float fAngle = (float)i / nSegments * Mathf.PI * 2f;
+            float fX = Mathf.Cos(fAngle) * m_fRingRadius;
+            float fZ = Mathf.Sin(fAngle) * m_fRingRadius;
+            m_lrSelectionRing.SetPosition(i, new Vector3(fX, m_fRingHeightOffset, fZ));
+        }
+    }
+
+    /// <summary>
+    /// 프리팹에 등록된 머리 위 역할 마커(RoleMarker)의 공유 머티리얼과 표시 여부를 제어합니다.
+    /// </summary>
+    public void SetRoleMarker(Material _matSharedMarker, bool _bVisible)
+    {
+        CacheVisualReferences();
+        if (m_mrRoleMarker == null) return;
+
+        if (_matSharedMarker != null)
+        {
+            m_mrRoleMarker.sharedMaterial = _matSharedMarker;
+        }
+
+        if (m_mrRoleMarker.gameObject.activeSelf != _bVisible)
+        {
+            m_mrRoleMarker.gameObject.SetActive(_bVisible);
         }
     }
 
@@ -152,6 +185,18 @@ public class RtsUnitAgent : MonoBehaviour
     public void IssueMoveCommand(Vector3 _vDestination)
     {
         m_eCurrentCommand = ERtsCommandType.Move;
+        m_vMoveDestination = _vDestination;
+        m_trAttackTarget = null;
+        m_trFollowLeader = null;
+    }
+
+    /// <summary>
+    /// 어택땅(Attack-Move) 명령: 지정 위치로 이동하되 사거리 내 적과 조우하면 즉시 멈추고 교전하며,
+    /// 주변에 적이 더 이상 없으면 지정 위치로 이동을 재개합니다.
+    /// </summary>
+    public void IssueAttackMoveCommand(Vector3 _vDestination)
+    {
+        m_eCurrentCommand = ERtsCommandType.AttackMove;
         m_vMoveDestination = _vDestination;
         m_trAttackTarget = null;
         m_trFollowLeader = null;
@@ -224,12 +269,16 @@ public class RtsUnitAgent : MonoBehaviour
                 UpdateMoveCommand();
                 break;
 
+            case ERtsCommandType.AttackMove:
+                UpdateAttackMoveCommand();
+                break;
+
             case ERtsCommandType.AttackTarget:
                 UpdateAttackTargetCommand();
                 break;
 
             case ERtsCommandType.Hold:
-                m_cPlayer.MoveWorld(Vector3.zero);
+                UpdateHoldCommand();
                 break;
 
             case ERtsCommandType.Follow:
@@ -254,6 +303,118 @@ public class RtsUnitAgent : MonoBehaviour
         Vector3 vDir = vDiff / fDist;
         m_cPlayer.LookAtTarget(m_vMoveDestination + Vector3.up * 1.0f);
         m_cPlayer.MoveWorld(vDir);
+    }
+
+    /// <summary>
+    /// 어택땅(Attack-Move): 사거리 내 조우한 적이 있으면 즉시 멈춰 교전하고,
+    /// 사거리 내 적이 더 이상 없으면 지정된 목적지까지 이동을 계속합니다.
+    /// </summary>
+    private void UpdateAttackMoveCommand()
+    {
+        // 1. 현재 교전 대상이 살아있고 사거리 내인지 확인, 아니면 사거리 내 가장 가까운 적 탐색
+        if (!IsValidHostileInRange(m_trAttackTarget, m_fAttackRange))
+        {
+            m_trAttackTarget = FindNearestHostile(m_fAttackRange);
+        }
+
+        // 2. 사거리 내 적이 있으면 즉시 멈추고 전투
+        if (m_trAttackTarget != null)
+        {
+            m_cPlayer.MoveWorld(Vector3.zero);
+            m_cPlayer.LookAtTarget(m_trAttackTarget.position + Vector3.up * 1.0f);
+            if (m_fFireTimer <= 0f)
+            {
+                m_cPlayer.Shoot();
+                m_fFireTimer = m_fFireInterval;
+            }
+            return;
+        }
+
+        // 3. 사거리 내 적이 더 이상 없으면 지정 위치로 이동
+        Vector3 vDiff = m_vMoveDestination - transform.position;
+        vDiff.y = 0f;
+        float fDist = vDiff.magnitude;
+
+        if (fDist <= m_fStopDistance)
+        {
+            m_cPlayer.MoveWorld(Vector3.zero);
+            m_eCurrentCommand = ERtsCommandType.None;
+            return;
+        }
+
+        Vector3 vDir = vDiff / fDist;
+        m_cPlayer.LookAtTarget(m_vMoveDestination + Vector3.up * 1.0f);
+        m_cPlayer.MoveWorld(vDir);
+    }
+
+    /// <summary>
+    /// 제자리 사수(Hold): 이동하지 않고 사거리 내에 들어온 적을 즉시 공격합니다.
+    /// </summary>
+    private void UpdateHoldCommand()
+    {
+        m_cPlayer.MoveWorld(Vector3.zero);
+
+        if (!IsValidHostileInRange(m_trAttackTarget, m_fAttackRange))
+        {
+            m_trAttackTarget = FindNearestHostile(m_fAttackRange);
+        }
+
+        if (m_trAttackTarget != null)
+        {
+            m_cPlayer.LookAtTarget(m_trAttackTarget.position + Vector3.up * 1.0f);
+            if (m_fFireTimer <= 0f)
+            {
+                m_cPlayer.Shoot();
+                m_fFireTimer = m_fFireInterval;
+            }
+        }
+    }
+
+    private bool IsValidHostileInRange(Transform _trTarget, float _fRange)
+    {
+        if (_trTarget == null || !_trTarget.gameObject.activeInHierarchy) return false;
+
+        Player cTargetPlayer = _trTarget.GetComponent<Player>();
+        if (cTargetPlayer != null && cTargetPlayer.IsDead) return false;
+
+        if (!BulletScript.IsHostileTag(gameObject.tag, _trTarget.tag)) return false;
+
+        Vector3 vDiff = _trTarget.position - transform.position;
+        vDiff.y = 0f;
+        return vDiff.sqrMagnitude <= _fRange * _fRange;
+    }
+
+    private Transform FindNearestHostile(float _fRange)
+    {
+        string strMyTag = gameObject.tag;
+        Collider[] arrHits = Physics.OverlapSphere(transform.position, _fRange);
+
+        Transform trClosest = null;
+        float fClosestDistSq = float.MaxValue;
+
+        for (int i = 0; i < arrHits.Length; i++)
+        {
+            Collider cHit = arrHits[i];
+            if (cHit == null) continue;
+
+            Player cCandidatePlayer = cHit.GetComponentInParent<Player>();
+            Transform trCandidate = cCandidatePlayer != null ? cCandidatePlayer.transform : cHit.transform;
+            if (trCandidate == transform) continue;
+            if (cCandidatePlayer != null && cCandidatePlayer.IsDead) continue;
+
+            if (!BulletScript.IsHostileTag(strMyTag, trCandidate.tag)) continue;
+
+            Vector3 vDiff = trCandidate.position - transform.position;
+            vDiff.y = 0f;
+            float fDistSq = vDiff.sqrMagnitude;
+            if (fDistSq < fClosestDistSq)
+            {
+                fClosestDistSq = fDistSq;
+                trClosest = trCandidate;
+            }
+        }
+
+        return trClosest;
     }
 
     private void UpdateAttackTargetCommand()

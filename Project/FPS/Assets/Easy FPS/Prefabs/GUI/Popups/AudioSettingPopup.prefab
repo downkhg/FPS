@@ -92,6 +92,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_ePopupLayer: 2
   m_bBlocksGameplay: 1
+  m_cgPopup: {fileID: 9100000000000000001}
   m_sliderBgm: {fileID: 6933623915810810264}
   m_sliderSfx: {fileID: 9096547087730315056}
   m_toggleMute: {fileID: 1513011181139203656}

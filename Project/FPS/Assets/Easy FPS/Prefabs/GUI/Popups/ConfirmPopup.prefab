@@ -92,6 +92,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_ePopupLayer: 2
   m_bBlocksGameplay: 1
+  m_cgPopup: {fileID: 8202000000000000006}
   m_txtTitle: {fileID: 8202000000000000024}
   m_txtMessage: {fileID: 8202000000000000034}
   m_btnConfirm: {fileID: 8202000000000000045}

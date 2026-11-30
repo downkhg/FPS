@@ -4,9 +4,7 @@ using TMPro;
 
 /// <summary>
 /// RTS 전술 화면 GUI 프리팹 컴포넌트
-/// - RTS 진입 시 Time.timeScale = 1f 유지 + 마우스 커서 해제 정책 제공
-/// - 스타크래프트 스타일 우측 하단 3x3 (9개 슬롯) 커맨드 카드 UI를 통해
-///   단축키와 동일한 커맨더 이벤트(TriggerCommanderAction)를 표시 및 실행합니다.
+/// 프리팹(RtsHudPanel.prefab)에 미리 배치되어 인스펙터에 등록된 9개 슬롯 참조를 바인딩해 사용합니다.
 /// </summary>
 public class RtsGuiScene : GuiSceneBase
 {
@@ -22,15 +20,20 @@ public class RtsGuiScene : GuiSceneBase
     [SerializeField]
     private Button m_btnReturnToFps;
 
-    [Header("Commander 3x3 Command Card (Bottom-Right)")]
+    [Header("Commander 3x3 Command Card (인스펙터 등록 참조)")]
     [SerializeField]
     private RectTransform m_rtCommandCardPanel;
 
-    private readonly Button[] m_arrSlotButtons = new Button[COMMAND_SLOT_COUNT];
-    private readonly Image[] m_arrSlotBackgrounds = new Image[COMMAND_SLOT_COUNT];
-    private readonly TextMeshProUGUI[] m_arrSlotLabels = new TextMeshProUGUI[COMMAND_SLOT_COUNT];
+    [SerializeField]
+    private Button[] m_arrSlotButtons = new Button[COMMAND_SLOT_COUNT];
 
-    private bool m_bCommandCardBuilt = false;
+    [SerializeField]
+    private Image[] m_arrSlotBackgrounds = new Image[COMMAND_SLOT_COUNT];
+
+    [SerializeField]
+    private TextMeshProUGUI[] m_arrSlotLabels = new TextMeshProUGUI[COMMAND_SLOT_COUNT];
+
+    private bool m_bCommandCardBound = false;
     private bool m_bEventsBound = false;
     private int m_nSelectedUnitCount = 0;
     private ERtsCommanderSlotAction m_ePendingAction = ERtsCommanderSlotAction.None;
@@ -56,14 +59,14 @@ public class RtsGuiScene : GuiSceneBase
             m_btnReturnToFps.onClick.AddListener(m_cManager.SwitchToFpsScene);
         }
 
-        EnsureCommandCardUi();
+        BindCommandCardSlots();
         RefreshCommandCardVisuals();
     }
 
     public override void OnEnter()
     {
         base.OnEnter();
-        EnsureCommandCardUi();
+        BindCommandCardSlots();
         BindCommanderEvents();
 
         if (PlayModeManager.s_cInstance != null)
@@ -110,91 +113,30 @@ public class RtsGuiScene : GuiSceneBase
         }
     }
 
-    // ==================== 우측 하단 3x3 (9개 슬롯) 스타크래프트 스타일 커맨드 카드 ====================
-
-    private void EnsureCommandCardUi()
+    /// <summary>
+    /// 인스펙터에 등록된 9개 슬롯 버튼/라벨에 이벤트와 표시 문구를 연결합니다. (런타임 오브젝트 생성 없음)
+    /// </summary>
+    private void BindCommandCardSlots()
     {
-        if (m_bCommandCardBuilt) return;
-        m_bCommandCardBuilt = true;
-
-        TMP_FontAsset fontShared = m_txtModeHeader != null ? m_txtModeHeader.font : null;
-
-        if (m_rtCommandCardPanel == null)
-        {
-            Transform trExisting = transform.Find("CommandCardPanel");
-            if (trExisting != null)
-            {
-                m_rtCommandCardPanel = trExisting as RectTransform;
-            }
-            else
-            {
-                GameObject objCard = new GameObject("CommandCardPanel");
-                objCard.transform.SetParent(transform, false);
-                m_rtCommandCardPanel = objCard.AddComponent<RectTransform>();
-                m_rtCommandCardPanel.anchorMin = new Vector2(1f, 0f);
-                m_rtCommandCardPanel.anchorMax = new Vector2(1f, 0f);
-                m_rtCommandCardPanel.pivot = new Vector2(1f, 0f);
-                m_rtCommandCardPanel.anchoredPosition = new Vector2(-18f, 18f);
-                m_rtCommandCardPanel.sizeDelta = new Vector2(304f, 304f);
-
-                Image imgBg = objCard.AddComponent<Image>();
-                imgBg.color = new Color(0.05f, 0.08f, 0.12f, 0.88f);
-                imgBg.raycastTarget = true;
-
-                GridLayoutGroup grid = objCard.AddComponent<GridLayoutGroup>();
-                grid.cellSize = new Vector2(90f, 90f);
-                grid.spacing = new Vector2(7f, 7f);
-                grid.padding = new RectOffset(10, 10, 10, 10);
-                grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-                grid.constraintCount = 3;
-                grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
-                grid.startAxis = GridLayoutGroup.Axis.Horizontal;
-                grid.childAlignment = TextAnchor.MiddleCenter;
-            }
-        }
+        if (m_bCommandCardBound) return;
+        m_bCommandCardBound = true;
 
         RtsCommandSlotInfo[] arrSlots = UnitCommandController.s_arrCommanderSlots;
         for (int i = 0; i < COMMAND_SLOT_COUNT && i < arrSlots.Length; i++)
         {
             RtsCommandSlotInfo sSlot = arrSlots[i];
-            int nSlotIndex = i;
             ERtsCommanderSlotAction eAction = sSlot.m_eAction;
 
-            GameObject objSlot = new GameObject($"CommandSlot_{i}_{sSlot.m_strTitle}");
-            objSlot.transform.SetParent(m_rtCommandCardPanel, false);
-            objSlot.AddComponent<RectTransform>();
-
-            Image imgSlotBg = objSlot.AddComponent<Image>();
-            imgSlotBg.color = m_colorSlotNormal;
-            imgSlotBg.raycastTarget = true;
-
-            Button btnSlot = objSlot.AddComponent<Button>();
-            btnSlot.targetGraphic = imgSlotBg;
-            btnSlot.onClick.AddListener(() => OnClickCommandSlot(eAction));
-
-            // 슬롯 내부 텍스트 (단축키 + 명령명)
-            GameObject objLabel = new GameObject("Label");
-            objLabel.transform.SetParent(objSlot.transform, false);
-            RectTransform rtLabel = objLabel.AddComponent<RectTransform>();
-            rtLabel.anchorMin = Vector2.zero;
-            rtLabel.anchorMax = Vector2.one;
-            rtLabel.offsetMin = new Vector2(4f, 4f);
-            rtLabel.offsetMax = new Vector2(-4f, -4f);
-
-            TextMeshProUGUI txtLabel = objLabel.AddComponent<TextMeshProUGUI>();
-            if (fontShared != null)
+            if (m_arrSlotButtons != null && i < m_arrSlotButtons.Length && m_arrSlotButtons[i] != null)
             {
-                txtLabel.font = fontShared;
+                m_arrSlotButtons[i].onClick.RemoveAllListeners();
+                m_arrSlotButtons[i].onClick.AddListener(() => OnClickCommandSlot(eAction));
             }
-            txtLabel.alignment = TextAlignmentOptions.Center;
-            txtLabel.fontSize = 14f;
-            txtLabel.fontStyle = FontStyles.Bold;
-            txtLabel.raycastTarget = false;
-            txtLabel.text = $"<color=#FFD95A>[{sSlot.m_strHotkeyLabel}]</color>\n{sSlot.m_strTitle}";
 
-            m_arrSlotButtons[nSlotIndex] = btnSlot;
-            m_arrSlotBackgrounds[nSlotIndex] = imgSlotBg;
-            m_arrSlotLabels[nSlotIndex] = txtLabel;
+            if (m_arrSlotLabels != null && i < m_arrSlotLabels.Length && m_arrSlotLabels[i] != null)
+            {
+                m_arrSlotLabels[i].text = $"<color=#FFD95A>[{sSlot.m_strHotkeyLabel}]</color>\n{sSlot.m_strTitle}";
+            }
         }
     }
 
@@ -254,9 +196,13 @@ public class RtsGuiScene : GuiSceneBase
 
     private void RefreshCommandCardVisuals()
     {
+        if (m_arrSlotButtons == null || m_arrSlotBackgrounds == null) return;
+
         RtsCommandSlotInfo[] arrSlots = UnitCommandController.s_arrCommanderSlots;
         for (int i = 0; i < COMMAND_SLOT_COUNT && i < arrSlots.Length; i++)
         {
+            if (i >= m_arrSlotButtons.Length || i >= m_arrSlotBackgrounds.Length) break;
+
             Button btnSlot = m_arrSlotButtons[i];
             Image imgBg = m_arrSlotBackgrounds[i];
             if (btnSlot == null || imgBg == null) continue;

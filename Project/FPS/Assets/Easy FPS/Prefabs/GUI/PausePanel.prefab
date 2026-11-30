@@ -92,6 +92,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_ePopupLayer: 1
   m_bBlocksGameplay: 1
+  m_cgPopup: {fileID: 9100000000000000002}
   m_btnResume: {fileID: 6568897704759982732}
   m_btnRestart: {fileID: 5921174085857717648}
   m_btnAudioSettings: {fileID: 9202000000000000005}

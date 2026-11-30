@@ -323,7 +323,7 @@ public class UnitCommandController : MonoBehaviour
             }
             else
             {
-                IssueFormationMove(_listSelected, sHit.point);
+                IssueFormationAttackMove(_listSelected, sHit.point);
                 m_cSelectionManager.UpdateRtsHudStatus("Order: ATTACK-MOVE");
             }
         }
@@ -371,6 +371,23 @@ public class UnitCommandController : MonoBehaviour
             float fAngle = (float)i / nCount * Mathf.PI * 2f;
             Vector3 vOffset = new Vector3(Mathf.Cos(fAngle), 0f, Mathf.Sin(fAngle)) * m_fFormationSpacing;
             _listSelected[i]?.IssueMoveCommand(_vCenterPos + vOffset);
+        }
+    }
+
+    private void IssueFormationAttackMove(IReadOnlyList<RtsUnitAgent> _listSelected, Vector3 _vCenterPos)
+    {
+        int nCount = _listSelected.Count;
+        if (nCount == 1)
+        {
+            _listSelected[0]?.IssueAttackMoveCommand(_vCenterPos);
+            return;
+        }
+
+        for (int i = 0; i < nCount; i++)
+        {
+            float fAngle = (float)i / nCount * Mathf.PI * 2f;
+            Vector3 vOffset = new Vector3(Mathf.Cos(fAngle), 0f, Mathf.Sin(fAngle)) * m_fFormationSpacing;
+            _listSelected[i]?.IssueAttackMoveCommand(_vCenterPos + vOffset);
         }
     }
 

@@ -50,8 +50,6 @@ public class GUIManager : MonoBehaviour
     private bool m_bIsMuted = false;
 
     private readonly Dictionary<AudioSource, float> m_dictSfxBaseVolumes = new Dictionary<AudioSource, float>();
-    private AudioClip m_clipProceduralBgm;
-    private AudioClip m_clipProceduralClick;
     private bool m_bIsInitialized = false;
 
     private const string PREF_BGM_VOL = "FPS_BGM_VOLUME";
@@ -118,30 +116,6 @@ public class GUIManager : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (m_asBgm != null && m_asBgm.clip == m_clipProceduralBgm)
-        {
-            m_asBgm.Stop();
-            m_asBgm.clip = null;
-        }
-
-        if (m_clipProceduralBgm != null)
-        {
-            Destroy(m_clipProceduralBgm);
-            m_clipProceduralBgm = null;
-        }
-
-        if (m_asUiClick != null && m_asUiClick.clip == m_clipProceduralClick)
-        {
-            m_asUiClick.Stop();
-            m_asUiClick.clip = null;
-        }
-
-        if (m_clipProceduralClick != null)
-        {
-            Destroy(m_clipProceduralClick);
-            m_clipProceduralClick = null;
-        }
-
         if (s_cInstance == this)
         {
             s_cInstance = null;
@@ -308,24 +282,19 @@ public class GUIManager : MonoBehaviour
     }
 
     /// <summary>
-    /// GUIManager가 소유하는 GuiPopupManager를 확보 및 초기화합니다.
+    /// 인스펙터에 등록된 GuiPopupManager를 초기화합니다. (런타임 AddComponent 없음)
     /// </summary>
     private void InitializePopupManager()
     {
         if (m_cPopupManager == null)
         {
             m_cPopupManager = GetComponent<GuiPopupManager>();
-            if (m_cPopupManager == null)
-            {
-                m_cPopupManager = FindFirstObjectByType<GuiPopupManager>();
-            }
-            if (m_cPopupManager == null)
-            {
-                m_cPopupManager = gameObject.AddComponent<GuiPopupManager>();
-            }
         }
 
-        m_cPopupManager.Initialize(this, m_canvasMain);
+        if (m_cPopupManager != null)
+        {
+            m_cPopupManager.Initialize(this, m_canvasMain);
+        }
     }
 
     private void Update()
@@ -927,108 +896,32 @@ public class GUIManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// 인스펙터에 미리 등록된 BGM / UI 클릭 AudioSource와 오디오 에셋 설정을 적용합니다.
+    /// </summary>
     private void EnsureAudioSources()
     {
-        if (m_asBgm == null)
+        if (m_asBgm != null)
         {
-            Transform trBgm = transform.Find("BGM_AudioSource");
-            if (trBgm != null)
-            {
-                m_asBgm = trBgm.GetComponent<AudioSource>();
-            }
-            if (m_asBgm == null)
-            {
-                GameObject objBgm = new GameObject("BGM_AudioSource");
-                objBgm.transform.SetParent(transform, false);
-                m_asBgm = objBgm.AddComponent<AudioSource>();
-            }
-        }
+            m_asBgm.loop = true;
+            m_asBgm.playOnAwake = false;
+            m_asBgm.spatialBlend = 0f;
+            m_asBgm.ignoreListenerPause = true;
+            m_asBgm.volume = m_bIsMuted ? 0f : m_fBgmVolume;
 
-        m_asBgm.loop = true;
-        m_asBgm.playOnAwake = false;
-        m_asBgm.spatialBlend = 0f;
-        m_asBgm.ignoreListenerPause = true;
-        m_asBgm.volume = m_bIsMuted ? 0f : m_fBgmVolume;
-
-        if (m_asBgm.clip == null)
-        {
-            m_clipProceduralBgm = CreateProceduralBgmClip();
-            m_asBgm.clip = m_clipProceduralBgm;
-        }
-
-        if (!m_asBgm.isPlaying)
-        {
-            m_asBgm.Play();
-        }
-
-        if (m_asUiClick == null)
-        {
-            Transform trClick = transform.Find("UIClick_AudioSource");
-            if (trClick != null)
+            if (m_asBgm.clip != null && !m_asBgm.isPlaying)
             {
-                m_asUiClick = trClick.GetComponent<AudioSource>();
-            }
-            if (m_asUiClick == null)
-            {
-                GameObject objClick = new GameObject("UIClick_AudioSource");
-                objClick.transform.SetParent(transform, false);
-                m_asUiClick = objClick.AddComponent<AudioSource>();
+                m_asBgm.Play();
             }
         }
 
-        m_asUiClick.loop = false;
-        m_asUiClick.playOnAwake = false;
-        m_asUiClick.spatialBlend = 0f;
-        m_asUiClick.ignoreListenerPause = true;
-        m_asUiClick.volume = m_bIsMuted ? 0f : m_fSfxVolume;
-
-        if (m_asUiClick.clip == null)
+        if (m_asUiClick != null)
         {
-            m_clipProceduralClick = CreateProceduralClickClip();
-            m_asUiClick.clip = m_clipProceduralClick;
+            m_asUiClick.loop = false;
+            m_asUiClick.playOnAwake = false;
+            m_asUiClick.spatialBlend = 0f;
+            m_asUiClick.ignoreListenerPause = true;
+            m_asUiClick.volume = m_bIsMuted ? 0f : m_fSfxVolume;
         }
-    }
-
-    private AudioClip CreateProceduralBgmClip()
-    {
-        int nSampleRate = 22050;
-        int nLengthSeconds = 4;
-        int nTotalSamples = nSampleRate * nLengthSeconds;
-        float[] arrSamples = new float[nTotalSamples];
-
-        float[] arrChordFreqs = new float[] { 110.0f, 164.81f, 220.0f, 261.63f };
-        for (int i = 0; i < nTotalSamples; i++)
-        {
-            float fTime = (float)i / nSampleRate;
-            float fSignal = 0f;
-            for (int c = 0; c < arrChordFreqs.Length; c++)
-            {
-                fSignal += Mathf.Sin(2f * Mathf.PI * arrChordFreqs[c] * fTime) * 0.06f;
-            }
-            float fLfo = 0.75f + 0.25f * Mathf.Sin(2f * Mathf.PI * 0.5f * fTime);
-            arrSamples[i] = fSignal * fLfo;
-        }
-
-        AudioClip clipBgm = AudioClip.Create("ProceduralAmbientBGM", nTotalSamples, 1, nSampleRate, false);
-        clipBgm.SetData(arrSamples, 0);
-        return clipBgm;
-    }
-
-    private AudioClip CreateProceduralClickClip()
-    {
-        int nSampleRate = 22050;
-        int nTotalSamples = nSampleRate / 20;
-        float[] arrSamples = new float[nTotalSamples];
-
-        for (int i = 0; i < nTotalSamples; i++)
-        {
-            float fTime = (float)i / nSampleRate;
-            float fEnvelope = 1f - ((float)i / nTotalSamples);
-            arrSamples[i] = Mathf.Sin(2f * Mathf.PI * 880f * fTime) * fEnvelope * 0.25f;
-        }
-
-        AudioClip clipClick = AudioClip.Create("ProceduralUiClick", nTotalSamples, 1, nSampleRate, false);
-        clipClick.SetData(arrSamples, 0);
-        return clipClick;
     }
 }

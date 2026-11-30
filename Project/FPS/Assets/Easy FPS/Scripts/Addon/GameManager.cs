@@ -38,6 +38,12 @@ public class GameManager : MonoBehaviour
     [SerializeField]
     private PlayModeManager m_cPlayModeManager;
 
+    [SerializeField]
+    private TextureRegistry m_cTextureRegistry;
+
+    [SerializeField]
+    private ControllerDebugger m_cControllerDebugger;
+
     public static GameManager s_cInstance;
     public static GameManager instance => s_cInstance;
 
@@ -99,19 +105,11 @@ public class GameManager : MonoBehaviour
             if (m_cMouseLook)
                 m_cMouseLook.Initialize(m_trMainCamera);
 
-            // 플레이어에 PlayerController가 없으면 자동 추가
-            if (!m_cPlayer.GetComponent<PlayerController>())
-            {
-                m_cPlayer.gameObject.AddComponent<PlayerController>();
-            }
-
-            // PC를 RTS 모드에서 지휘관 유닛(아군)으로 선택/명령 가능하도록 RtsUnitAgent 확보
             RtsUnitAgent cPcAgent = m_cPlayer.GetComponent<RtsUnitAgent>();
-            if (cPcAgent == null)
+            if (cPcAgent != null)
             {
-                cPcAgent = m_cPlayer.gameObject.AddComponent<RtsUnitAgent>();
+                cPcAgent.IsAlly = true;
             }
-            cPcAgent.IsAlly = true;
         }
 
         if (m_cNpc)
@@ -129,54 +127,48 @@ public class GameManager : MonoBehaviour
             m_cNpc.EnsureComponents();
             m_cNpc.Initialize(null, null);
 
-            // NPC에 AIController가 없으면 자동 추가
-            if (!m_cNpc.GetComponent<AIController>())
-            {
-                m_cNpc.gameObject.AddComponent<AIController>();
-            }
-
-            // 기존 씬 NPC에도 RtsUnitAgent 확보 (기본 적대 유닛)
             RtsUnitAgent cNpcAgent = m_cNpc.GetComponent<RtsUnitAgent>();
-            if (cNpcAgent == null)
+            if (cNpcAgent != null)
             {
-                cNpcAgent = m_cNpc.gameObject.AddComponent<RtsUnitAgent>();
                 cNpcAgent.IsAlly = false;
             }
         }
 
-        // 디버거가 씬에 없으면 GameManager에 자동 부착
-        if (!FindFirstObjectByType<ControllerDebugger>())
+        if (!m_cTextureRegistry)
         {
-            gameObject.AddComponent<ControllerDebugger>();
+            m_cTextureRegistry = GetComponent<TextureRegistry>();
+        }
+        if (m_cTextureRegistry != null)
+        {
+            m_cTextureRegistry.Initialize();
         }
 
-        // GUIManager 연결 및 초기화
+        if (!m_cControllerDebugger)
+        {
+            m_cControllerDebugger = GetComponent<ControllerDebugger>();
+        }
+
+        // 인스펙터에 등록된 GUIManager 초기화
         if (!m_cGuiManager)
         {
-            m_cGuiManager = FindFirstObjectByType<GUIManager>();
-            if (!m_cGuiManager)
-            {
-                m_cGuiManager = gameObject.AddComponent<GUIManager>();
-            }
+            m_cGuiManager = GetComponent<GUIManager>();
         }
-        m_cGuiManager.Initialize();
+        if (m_cGuiManager != null)
+        {
+            m_cGuiManager.Initialize();
+        }
 
-        // PlayModeManager (FPS <-> RTS 전환 코어) 연결 및 초기화
+        // 인스펙터에 등록된 PlayModeManager 초기화
         if (!m_cPlayModeManager)
         {
             m_cPlayModeManager = GetComponent<PlayModeManager>();
-            if (!m_cPlayModeManager)
-            {
-                m_cPlayModeManager = FindFirstObjectByType<PlayModeManager>();
-            }
-            if (!m_cPlayModeManager)
-            {
-                m_cPlayModeManager = gameObject.AddComponent<PlayModeManager>();
-            }
         }
-        m_cPlayModeManager.Initialize(this);
+        if (m_cPlayModeManager != null)
+        {
+            m_cPlayModeManager.Initialize(this);
+        }
 
-        if (m_cPlayer)
+        if (m_cPlayer && m_cGuiManager != null)
         {
             m_cGuiManager.UpdateHpUi(m_cPlayer.CurrentHp, m_cPlayer.MaxHp);
         }

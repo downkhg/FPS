@@ -11,7 +11,16 @@ public class ControllerDebugger : MonoBehaviour
     [FormerlySerializedAs("toggleKey")]
     public KeyCode m_eToggleKey = KeyCode.F1;
 
-    [Header("Target References (비워두면 GameManager에서 자동 탐색)")]
+    [Header("Texture Registry Settings")]
+    [Tooltip("프로젝트에 등록된 텍스처를 조회할 레지스트리 참조")]
+    [SerializeField]
+    private TextureRegistry m_cTextureRegistry;
+
+    [Tooltip("인스펙터에서 호출할 배경 텍스처 ID")]
+    [SerializeField]
+    private string m_strBoxBgTextureId = "DebugPanelBg";
+
+    [Header("Target References (인스펙터에서 직접 확인 및 조작)")]
     [FormerlySerializedAs("playerController")]
     public PlayerController m_cPlayerController;
 
@@ -23,7 +32,6 @@ public class ControllerDebugger : MonoBehaviour
     private float m_fSearchTimer = 0f;
     private const float SEARCH_INTERVAL = 1.0f;
 
-    private Texture2D m_texDarkBg;
     private GUIStyle m_cBoxStyle;
     private GUIStyle m_cHeaderStyle;
     private GUIStyle m_cLabelStyle;
@@ -32,16 +40,7 @@ public class ControllerDebugger : MonoBehaviour
 
     void Start()
     {
-        FindControllers();
-    }
-
-    private void OnDestroy()
-    {
-        if (m_texDarkBg != null)
-        {
-            Destroy(m_texDarkBg);
-            m_texDarkBg = null;
-        }
+        CacheTargetPlayers();
     }
 
     void Update()
@@ -61,36 +60,33 @@ public class ControllerDebugger : MonoBehaviour
             }
         }
 
-        // 레퍼런스가 누락되었으면 주기적으로만 재탐색 (매 프레임 씬 전수 탐색 방지)
         if (m_cPlayerController == null || m_cAiController == null)
         {
             m_fSearchTimer -= Time.unscaledDeltaTime;
             if (m_fSearchTimer <= 0f)
             {
                 m_fSearchTimer = SEARCH_INTERVAL;
-                FindControllers();
+                CacheTargetPlayers();
             }
         }
     }
 
-    private void FindControllers()
+    private void CacheTargetPlayers()
     {
-        if (m_cPlayerController == null)
+        if (m_cPlayerController == null && GameManager.s_cInstance != null && GameManager.s_cInstance.CurrentPlayer != null)
         {
-            m_cPlayerController = FindFirstObjectByType<PlayerController>();
-            m_cPlayer = m_cPlayerController != null ? m_cPlayerController.GetComponent<Player>() : null;
+            m_cPlayerController = GameManager.s_cInstance.CurrentPlayer.GetComponent<PlayerController>();
         }
-        else if (m_cPlayer == null)
+        if (m_cPlayerController != null && m_cPlayer == null)
         {
             m_cPlayer = m_cPlayerController.GetComponent<Player>();
         }
 
-        if (m_cAiController == null)
+        if (m_cAiController == null && GameManager.s_cInstance != null && GameManager.s_cInstance.CurrentNpc != null)
         {
-            m_cAiController = FindFirstObjectByType<AIController>();
-            m_cAiNpc = m_cAiController != null ? m_cAiController.GetComponent<Player>() : null;
+            m_cAiController = GameManager.s_cInstance.CurrentNpc.GetComponent<AIController>();
         }
-        else if (m_cAiNpc == null)
+        if (m_cAiController != null && m_cAiNpc == null)
         {
             m_cAiNpc = m_cAiController.GetComponent<Player>();
         }
@@ -100,12 +96,13 @@ public class ControllerDebugger : MonoBehaviour
     {
         if (m_bStylesInitialized) return;
 
-        // 반투명 검정 배경 박스
         m_cBoxStyle = new GUIStyle(GUI.skin.box);
-        m_texDarkBg = new Texture2D(1, 1);
-        m_texDarkBg.SetPixel(0, 0, new Color(0.08f, 0.08f, 0.1f, 0.85f));
-        m_texDarkBg.Apply();
-        m_cBoxStyle.normal.background = m_texDarkBg;
+        TextureRegistry cRegistry = m_cTextureRegistry != null ? m_cTextureRegistry : TextureRegistry.s_cInstance;
+        Texture2D texBg = cRegistry != null ? cRegistry.GetTexture(m_strBoxBgTextureId) : null;
+        if (texBg != null)
+        {
+            m_cBoxStyle.normal.background = texBg;
+        }
 
         m_cHeaderStyle = new GUIStyle(GUI.skin.label);
         m_cHeaderStyle.fontSize = 14;
@@ -130,14 +127,10 @@ public class ControllerDebugger : MonoBehaviour
 
         InitStyles();
 
-        // 상단 안내 바
         GUI.color = Color.white;
         GUI.Label(new Rect(10, 5, 620, 20), $"[F1] 디버그 GUI | [Tab / F2] FPS↔RTS 전환 (모드: {PlayModeManager.s_cInstance?.CurrentModeName} / 씬: {GUIManager.s_cInstance?.CurrentSceneName})", m_cLabelStyle);
 
-        // 1. 플레이어 컨트롤러 디버그 패널 (화면 좌측)
         DrawPlayerDebugPanel(new Rect(10, 30, 280, 355));
-
-        // 2. AI 컨트롤러 디버그 패널 (화면 우측)
         DrawAIDebugPanel(new Rect(Screen.width - 290, 30, 280, 420));
     }
 
@@ -151,28 +144,26 @@ public class ControllerDebugger : MonoBehaviour
 
         if (m_cPlayerController != null)
         {
-            Player cPlayer = m_cPlayer;
+            Player cPlayer = m_cPlayer != null ? m_cPlayer : m_cPlayerController.GetComponent<Player>();
             PlayerMovementScript cPms = cPlayer != null ? cPlayer.PmS : null;
             GunScript cGun = cPlayer != null ? cPlayer.Gun : null;
 
-            // 상태
             Color sStateColor = GetPlayerStateColor(m_cPlayerController.CurrentState);
             GUI.color = sStateColor;
             GUILayout.Label($"State: [{m_cPlayerController.CurrentState}]", m_cHeaderStyle);
             GUI.color = Color.white;
 
-            // 물리 및 이동 정보
             if (cPms != null)
             {
-                GUILayout.Label($"Speed: {cPms.CurrentSpeed:F2} / Max: {cPms.MaxSpeed}", m_cLabelStyle);
+                GUILayout.Label($"Speed: {cPms.CurrentSpeed:F1} (Max: {cPms.MaxSpeed})", m_cLabelStyle);
                 GUILayout.Label($"Grounded: {cPms.Grounded}", m_cLabelStyle);
             }
 
-            // 무기 및 탄약 정보 (Player 마리오네트에서 직접 조회)
             if (cPlayer != null)
             {
                 string strGunName = (cGun != null) ? cGun.gameObject.name : "None";
-                GUILayout.Label($"Weapon [{cPlayer.CurrentWeaponIndex}/{cPlayer.Weapons.Count}]: {strGunName}", m_cLabelStyle);
+                GUILayout.Label($"HP: {cPlayer.CurrentHp:F0} / {cPlayer.MaxHp:F0}", m_cLabelStyle);
+                GUILayout.Label($"Current Gun [{cPlayer.CurrentWeaponIndex}/{cPlayer.Weapons.Count}]: {strGunName}", m_cLabelStyle);
             }
 
             if (cGun != null)
@@ -225,23 +216,20 @@ public class ControllerDebugger : MonoBehaviour
 
         if (m_cAiController != null)
         {
-            Player cNpc = m_cAiNpc;
+            Player cNpc = m_cAiNpc != null ? m_cAiNpc : m_cAiController.GetComponent<Player>();
             GunScript cGun = cNpc != null ? cNpc.Gun : null;
 
-            // 상태
             Color sStateColor = GetAIStateColor(m_cAiController.CurrentState);
             GUI.color = sStateColor;
             GUILayout.Label($"State: [{m_cAiController.CurrentState}]", m_cHeaderStyle);
             GUI.color = Color.white;
 
-            // 타깃 정보
             if (m_cAiController.m_trCurrentTarget != null)
             {
                 float fDist = Vector3.Distance(m_cAiController.transform.position, m_cAiController.m_trCurrentTarget.position);
                 GUILayout.Label($"Target: {m_cAiController.m_trCurrentTarget.name}", m_cLabelStyle);
                 GUILayout.Label($"Distance: {fDist:F2}m", m_cLabelStyle);
 
-                // 현재 타깃에 대한 사거리 판정 표시
                 if (fDist <= m_cAiController.m_fMeleeAttackRange)
                     GUILayout.Label("▶ 범위: [초근접 (Melee)]", m_cLabelStyle);
                 else if (fDist >= m_cAiController.m_fSniperRangeMin)
@@ -253,10 +241,12 @@ public class ControllerDebugger : MonoBehaviour
             }
             else
             {
-                GUILayout.Label("Target: None (적 탐색 중...)", m_cLabelStyle);
+                GUILayout.Label("Target: 없음 (탐색 중)", m_cLabelStyle);
             }
 
-            // 무기 정보 (Player 마리오네트에서 직접 조회)
+            GUILayout.Space(5);
+            GUILayout.Label($"탐지:{m_cAiController.m_fDetectionRadius}m | 저격≥{m_cAiController.m_fSniperRangeMin}m | 일반≤{m_cAiController.m_fNormalRangeMax}m | 근접≤{m_cAiController.m_fMeleeAttackRange}m", m_cLabelStyle);
+
             if (cNpc != null)
             {
                 string strGunName = (cGun != null) ? cGun.gameObject.name : "None";

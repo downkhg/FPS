@@ -96,6 +96,7 @@
     <Compile Include="Assets\Easy FPS\Scripts\Addon\GameManager.cs" />
     <Compile Include="Assets\Easy FPS\Scripts\Addon\RTS\IPlayModeState.cs" />
     <Compile Include="Assets\Easy FPS\Scripts\Addon\GUI\AudioSettingPopup.cs" />
+    <Compile Include="Assets\Easy FPS\Scripts\Addon\GUI\TextureRegistry.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Assets\TextMesh Pro\Shaders\TMPro.cginc" />

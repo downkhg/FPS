@@ -19,6 +19,15 @@ public class UnitSelectionManager : MonoBehaviour
     [SerializeField]
     private Color m_colorBoxBorder = new Color(0.3f, 0.9f, 1f, 0.85f);
 
+    [Header("Texture Registry Settings")]
+    [Tooltip("드래그 박스 렌더링용 텍스처를 조회할 레지스트리 참조")]
+    [SerializeField]
+    private TextureRegistry m_cTextureRegistry;
+
+    [Tooltip("인스펙터에서 호출할 픽셀 텍스처 ID")]
+    [SerializeField]
+    private string m_strBoxTextureId = "WhitePixel";
+
     private readonly List<RtsUnitAgent> m_listSelectedUnits = new List<RtsUnitAgent>();
 
     public event Action<int> OnSelectionCountChanged;
@@ -28,7 +37,6 @@ public class UnitSelectionManager : MonoBehaviour
     private bool m_bIsMouseDown = false;
     private bool m_bIsDragging = false;
     private Vector3 m_vDragStartScreenPos;
-    private Texture2D m_texPixel;
 
     public IReadOnlyList<RtsUnitAgent> SelectedUnits => m_listSelectedUnits;
 
@@ -200,7 +208,9 @@ public class UnitSelectionManager : MonoBehaviour
         if (!m_bSelectionEnabled || !m_bIsDragging) return;
         if (!GUIManager.CanRunSimulation()) return;
 
-        EnsurePixelTexture();
+        TextureRegistry cRegistry = m_cTextureRegistry != null ? m_cTextureRegistry : TextureRegistry.s_cInstance;
+        Texture2D texBox = cRegistry != null ? cRegistry.GetTexture(m_strBoxTextureId) : Texture2D.whiteTexture;
+        if (texBox == null) return;
 
         Vector3 vStart = m_vDragStartScreenPos;
         Vector3 vEnd = Input.mousePosition;
@@ -214,31 +224,14 @@ public class UnitSelectionManager : MonoBehaviour
 
         Color sPrevColor = GUI.color;
         GUI.color = m_colorBoxFill;
-        GUI.DrawTexture(sBoxRect, m_texPixel);
+        GUI.DrawTexture(sBoxRect, texBox);
 
         GUI.color = m_colorBoxBorder;
         const float fBorder = 2f;
-        GUI.DrawTexture(new Rect(sBoxRect.x, sBoxRect.y, sBoxRect.width, fBorder), m_texPixel);
-        GUI.DrawTexture(new Rect(sBoxRect.x, sBoxRect.yMax - fBorder, sBoxRect.width, fBorder), m_texPixel);
-        GUI.DrawTexture(new Rect(sBoxRect.x, sBoxRect.y, fBorder, sBoxRect.height), m_texPixel);
-        GUI.DrawTexture(new Rect(sBoxRect.xMax - fBorder, sBoxRect.y, fBorder, sBoxRect.height), m_texPixel);
+        GUI.DrawTexture(new Rect(sBoxRect.x, sBoxRect.y, sBoxRect.width, fBorder), texBox);
+        GUI.DrawTexture(new Rect(sBoxRect.x, sBoxRect.yMax - fBorder, sBoxRect.width, fBorder), texBox);
+        GUI.DrawTexture(new Rect(sBoxRect.x, sBoxRect.y, fBorder, sBoxRect.height), texBox);
+        GUI.DrawTexture(new Rect(sBoxRect.xMax - fBorder, sBoxRect.y, fBorder, sBoxRect.height), texBox);
         GUI.color = sPrevColor;
-    }
-
-    private void EnsurePixelTexture()
-    {
-        if (m_texPixel != null) return;
-        m_texPixel = new Texture2D(1, 1);
-        m_texPixel.SetPixel(0, 0, Color.white);
-        m_texPixel.Apply();
-    }
-
-    private void OnDestroy()
-    {
-        if (m_texPixel != null)
-        {
-            Destroy(m_texPixel);
-            m_texPixel = null;
-        }
     }
 }
